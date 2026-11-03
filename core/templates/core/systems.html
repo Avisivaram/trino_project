@@ -1,0 +1,44 @@
+{% extends "core/base.html" %}
+{% block title %}Systems{% endblock %}
+{% block content %}
+  <h1>Systems</h1>
+
+  <div class="card">
+    <form method="post">
+      {% csrf_token %}
+      <label>New system name {{ form.name }}</label>{{ form.name.errors }}
+      <p><button type="submit">Add system</button></p>
+    </form>
+  </div>
+
+  {% for system in systems %}
+    <div class="card">
+      <h3>
+        {{ system.name }}
+        <form method="post" action="{% url 'delete_system' system.id %}" class="inline"
+              onsubmit="return confirm('Delete this system and its tables?')">
+          {% csrf_token %}<button class="link">Delete system</button>
+        </form>
+      </h3>
+      <ul class="tables">
+        {% for table in system.tables.all %}
+          <li>
+            {{ table.name }}
+            <form method="post" action="{% url 'delete_table' table.id %}" class="inline">
+              {% csrf_token %}<button class="link">Remove</button>
+            </form>
+          </li>
+        {% empty %}
+          <li>No tables yet.</li>
+        {% endfor %}
+      </ul>
+      <form method="post" action="{% url 'add_table' system.id %}">
+        {% csrf_token %}
+        <textarea name="names" rows="2" placeholder="Table names - one per line or comma-separated"></textarea>
+        <p><button type="submit">Add tables</button></p>
+      </form>
+    </div>
+  {% empty %}
+    <p>No systems yet. Add one above.</p>
+  {% endfor %}
+{% endblock %}
