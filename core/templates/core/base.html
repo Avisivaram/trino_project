@@ -1,34 +1,98 @@
-<!DOCTYPE html>
+{% load static %}<!DOCTYPE html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{% block title %}trino_project{% endblock %}</title>
-    <style>
-      body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; color: #222; }
-      header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #ddd; margin-bottom: 1rem; }
-      .card { border: 1px solid #ddd; border-radius: 8px; padding: 1rem; margin-bottom: 1rem; }
-      .card h3 { margin-top: 0; display: flex; justify-content: space-between; }
-      ul.tables { list-style: none; padding: 0; }
-      ul.tables li { display: flex; justify-content: space-between; padding: .25rem 0; border-bottom: 1px dotted #eee; }
-      .msg { background: #e8f5e9; padding: .5rem 1rem; border-radius: 6px; margin-bottom: 1rem; }
-      .errorlist { color: #b00020; padding-left: 1rem; }
-      textarea, input[type=text], input[type=password] { width: 100%; box-sizing: border-box; padding: .4rem; }
-      button { padding: .35rem .8rem; cursor: pointer; }
-      form.inline { display: inline; }
-      .link { background: none; border: none; color: #b00020; padding: 0; }
-    </style>
+    <meta name="color-scheme" content="light dark" />
+    <title>{% block title %}trino_project{% endblock %} &middot; trino_project</title>
+    <script>
+      /* apply the saved (or system) theme before first paint */
+      (function () {
+        try {
+          var t = localStorage.getItem("theme");
+          if (t !== "light" && t !== "dark") t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+          document.documentElement.setAttribute("data-theme", t);
+        } catch (e) {}
+      })();
+    </script>
+    <link rel="stylesheet" href="{% static 'core/css/app.css' %}" />
+    {% block head %}{% endblock %}
   </head>
   <body>
-    <header>
-      <h2>trino_project</h2>
+    {% include "core/_icons.html" %}
+    <a class="skip" href="#main">Skip to content</a>
+    <div class="app{% if not user.is_authenticated %} auth{% endif %}">
       {% if user.is_authenticated %}
-        <form method="post" action="{% url 'logout' %}" class="inline">
-          {% csrf_token %}{{ user.username }} · <button class="link" style="color:#06c">Log out</button>
-        </form>
+        {% with page=request.resolver_match.url_name %}
+        <aside class="sidebar" id="sidebar" aria-label="Main navigation">
+          <a class="brand" href="{% url 'home' %}">
+            <span class="brand-mark"><svg class="i" aria-hidden="true"><use href="#i-bolt"/></svg></span>
+            trino_project
+          </a>
+          <nav class="nav">
+            <a href="{% url 'dashboard' %}"{% if page == 'dashboard' %} aria-current="page"{% endif %}><svg class="i" aria-hidden="true"><use href="#i-grid"/></svg>Dashboard</a>
+            <a href="{% url 'analytics' %}"{% if page == 'analytics' %} aria-current="page"{% endif %}><svg class="i" aria-hidden="true"><use href="#i-chart"/></svg>Analytics</a>
+            {% if is_admin %}
+              <div class="nav-label">Manage</div>
+              <a href="{% url 'systems' %}"{% if page == 'systems' or page == 'add_table' or page == 'edit_table' %} aria-current="page"{% endif %}><svg class="i" aria-hidden="true"><use href="#i-layers"/></svg>Manage systems</a>
+              <a href="{% url 'schedules' %}"{% if page == 'schedules' or page == 'add_schedule' or page == 'edit_schedule' %} aria-current="page"{% endif %}><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg>Schedules</a>
+              <a href="{% url 'roles' %}"{% if page == 'roles' or page == 'edit_role' %} aria-current="page"{% endif %}><svg class="i" aria-hidden="true"><use href="#i-shield"/></svg>Roles</a>
+              <a href="{% url 'users' %}"{% if page == 'users' %} aria-current="page"{% endif %}><svg class="i" aria-hidden="true"><use href="#i-users"/></svg>Users</a>
+            {% endif %}
+          </nav>
+          <div class="sidebar-foot">
+            <div class="user-chip">
+              <span class="avatar" aria-hidden="true">{{ user.username|slice:":1" }}</span>
+              <span class="who"><strong>{{ user.username }}</strong><span>{{ user_role.name|default:"No role" }}</span></span>
+            </div>
+            <div class="foot-actions">
+              <button type="button" class="btn sm icon theme-toggle" data-theme-toggle aria-label="Toggle dark mode" title="Toggle dark mode">
+                <svg class="i moon" aria-hidden="true"><use href="#i-moon"/></svg><svg class="i sun" aria-hidden="true"><use href="#i-sun"/></svg>
+              </button>
+              <form method="post" action="{% url 'logout' %}">
+                {% csrf_token %}
+                <button type="submit" class="btn sm" style="flex:1"><svg class="i" aria-hidden="true"><use href="#i-logout"/></svg>Log out</button>
+              </form>
+            </div>
+          </div>
+        </aside>
+        {% endwith %}
+        <div class="scrim" data-sidebar-close></div>
       {% endif %}
-    </header>
-    {% for message in messages %}<div class="msg">{{ message }}</div>{% endfor %}
-    {% block content %}{% endblock %}
+
+      <div class="content">
+        {% if user.is_authenticated %}
+          <header class="topbar">
+            <button type="button" class="btn sm icon" data-sidebar-toggle aria-label="Open menu" aria-controls="sidebar"><svg class="i" aria-hidden="true"><use href="#i-menu"/></svg></button>
+            <span class="brand" style="padding:0"><span class="brand-mark" style="width:28px;height:28px"><svg class="i" aria-hidden="true"><use href="#i-bolt"/></svg></span>trino_project</span>
+          </header>
+        {% endif %}
+        <main id="main" class="main">
+          {% block content %}{% endblock %}
+        </main>
+      </div>
+    </div>
+
+    <div class="toasts" aria-live="polite">
+      {% for message in messages %}
+        <div class="toast toast-{{ message.level_tag }}" role="status" data-toast>
+          <svg class="i" aria-hidden="true"><use href="#i-{% if message.level_tag == 'success' %}check{% elif message.level_tag == 'error' or message.level_tag == 'warning' %}alert{% else %}info{% endif %}"/></svg>
+          <span class="toast-text">{{ message }}</span>
+        </div>
+      {% endfor %}
+    </div>
+
+    <dialog id="confirm-dialog" class="modal" aria-labelledby="confirm-title">
+      <div class="modal-body">
+        <h2 id="confirm-title" data-confirm-title>Are you sure?</h2>
+        <p data-confirm-message></p>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn" data-confirm-cancel>Cancel</button>
+        <button type="button" class="btn danger solid" data-confirm-ok>Confirm</button>
+      </div>
+    </dialog>
+
+    <script src="{% static 'core/js/app.js' %}" defer></script>
   </body>
 </html>

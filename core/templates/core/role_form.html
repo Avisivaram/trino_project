@@ -1,0 +1,25 @@
+{% extends "core/base.html" %}
+{% block title %}Edit role{% endblock %}
+{% block content %}
+  <a class="back" href="{% url 'roles' %}"><svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg>Back to roles</a>
+  <div class="page-head"><div><h1>Edit role</h1><p class="sub">{{ role.name }}</p></div></div>
+
+  <form method="post" class="card">
+    {% csrf_token %}
+    <div class="form-section">
+      {{ form.non_field_errors }}
+      {% include "core/_field.html" with field=form.name %}
+      <div class="field" style="margin-top:1rem">
+        <span class="group-label">{{ form.systems.label }}</span>
+        <div class="checks">
+          {% for box in form.systems %}<label class="check">{{ box.tag }}<span>{{ box.choice_label }}</span></label>{% empty %}<p class="muted">No systems yet.</p>{% endfor %}
+        </div>
+        {% for e in form.systems.errors %}<p class="err">{{ e }}</p>{% endfor %}
+      </div>
+    </div>
+    <div class="form-actions">
+      <button type="submit" class="btn primary">Save changes</button>
+      <a class="btn ghost" href="{% url 'roles' %}">Cancel</a>
+    </div>
+  </form>
+{% endblock %}

@@ -1,0 +1,50 @@
+{% extends "core/base.html" %}
+{% block title %}Users{% endblock %}
+{% block content %}
+  <div class="page-head">
+    <div>
+      <h1>Users</h1>
+      <p class="sub">Only usernames listed here can log in.</p>
+    </div>
+  </div>
+
+  <div class="card pad">
+    <form method="post" class="inline-form">
+      {% csrf_token %}
+      {% if form.non_field_errors %}<div style="flex-basis:100%">{{ form.non_field_errors }}</div>{% endif %}
+      {% include "core/_field.html" with field=form.username %}
+      {% include "core/_field.html" with field=form.role %}
+      <button type="submit" class="btn primary"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Add user</button>
+    </form>
+  </div>
+
+  <section class="card">
+    <ul class="rows">
+      {% for entry in entries %}
+        <li class="row">
+          <div class="row-title">
+            <span class="avatar" aria-hidden="true">{{ entry.username|slice:":1" }}</span>
+            <strong>{{ entry.username }}</strong>
+            <span class="pill">{{ entry.role.name }}</span>
+          </div>
+          <div class="row-actions">
+            <form method="post" action="{% url 'change_user_role' entry.id %}" class="inline" style="gap:.4rem">
+              {% csrf_token %}
+              <select name="role" class="input" style="min-height:32px;padding:.2rem .5rem;width:auto" aria-label="Role for {{ entry.username }}">
+                {% for r in roles %}<option value="{{ r.id }}"{% if r.id == entry.role_id %} selected{% endif %}>{{ r.name }}</option>{% endfor %}
+              </select>
+              <button type="submit" class="btn sm">Change</button>
+            </form>
+            <form method="post" action="{% url 'delete_user' entry.id %}" class="inline"
+                  data-confirm="{{ entry.username }} will no longer be able to log in." data-confirm-title="Remove user?" data-confirm-label="Remove">
+              {% csrf_token %}
+              <button type="submit" class="btn sm danger"><svg class="i" aria-hidden="true"><use href="#i-trash"/></svg>Remove</button>
+            </form>
+          </div>
+        </li>
+      {% empty %}
+        <li class="row"><span class="muted">No users listed yet.</span></li>
+      {% endfor %}
+    </ul>
+  </section>
+{% endblock %}

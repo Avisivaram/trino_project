@@ -10,6 +10,7 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
+import os
 from pathlib import Path
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -62,6 +63,7 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'core.context_processors.role',
             ],
         },
     },
@@ -73,12 +75,34 @@ WSGI_APPLICATION = 'trino_project.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+# Credentials come from the environment or a git-ignored .env file (see .env.example).
+_env_file = BASE_DIR / '.env'
+if _env_file.exists():
+    for _line in _env_file.read_text(encoding='utf-8').splitlines():
+        _line = _line.strip()
+        if _line and not _line.startswith('#') and '=' in _line:
+            _key, _, _value = _line.partition('=')
+            os.environ.setdefault(_key.strip(), _value.strip())
+
+if os.environ.get('DB_ENGINE', 'sqlite') == 'mysql':
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.mysql',
+            'NAME': os.environ.get('DB_NAME', 'trino_project'),
+            'USER': os.environ.get('DB_USER', 'root'),
+            'PASSWORD': os.environ.get('DB_PASSWORD', ''),
+            'HOST': os.environ.get('DB_HOST', 'localhost'),
+            'PORT': os.environ.get('DB_PORT', '3306'),
+            'OPTIONS': {'charset': 'utf8mb4'},
+        }
     }
-}
+else:
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': BASE_DIR / 'db.sqlite3',
+        }
+    }
 
 
 # Password validation
@@ -105,7 +129,7 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LANGUAGE_CODE = 'en-us'
 
-TIME_ZONE = 'UTC'
+TIME_ZONE = os.environ.get('TIME_ZONE', 'Asia/Kolkata')
 
 USE_I18N = True
 
@@ -116,6 +140,7 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
 STATIC_URL = 'static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'  # `manage.py collectstatic` target for production
 
 
 # Email
@@ -129,7 +154,7 @@ MAILERS = {
 
 # Auth
 LOGIN_URL = 'login'
-LOGIN_REDIRECT_URL = 'systems'
+LOGIN_REDIRECT_URL = 'home'
 LOGOUT_REDIRECT_URL = 'login'
 
 # LDAP (ldap3). Leave LDAP_SERVER_URI empty to disable LDAP login.
@@ -150,3 +175,45 @@ AUTHENTICATION_BACKENDS = [
     'core.auth_backends.LDAPBackend',
     'django.contrib.auth.backends.ModelBackend',
 ]
+
+DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+# Table runs (core/runner.py, core/transfer.py).
+# Source/destination databases are MySQL schemas on this server (defaults to the app DB server).
+TRANSFER_DB = {
+    'HOST': os.environ.get('TRANSFER_DB_HOST', os.environ.get('DB_HOST', 'localhost')),
+    'PORT': os.environ.get('TRANSFER_DB_PORT', os.environ.get('DB_PORT', '3306')),
+    'USER': os.environ.get('TRANSFER_DB_USER', os.environ.get('DB_USER', 'root')),
+    'PASSWORD': os.environ.get('TRANSFER_DB_PASSWORD', os.environ.get('DB_PASSWORD', '')),
+}
+TRANSFER_JDBC_PARAMS = os.environ.get(
+    'TRANSFER_JDBC_PARAMS', 'rewriteBatchedStatements=true&useSSL=false&allowPublicKeyRetrieval=true'
+)
+# MySQL JDBC driver for Spark. Downloaded once into .spark_jars/ unless SPARK_JDBC_JAR points at a jar.
+SPARK_JDBC_JAR = os.environ.get('SPARK_JDBC_JAR', '')
+SPARK_JDBC_JAR_VERSION = os.environ.get('SPARK_JDBC_JAR_VERSION', '8.4.0')
+SPARK_JDBC_JAR_DIR = BASE_DIR / '.spark_jars'
+# How long to wait between checks of a table's conditions query (seconds).
+CONDITION_RECHECK_SECONDS = int(os.environ.get('CONDITION_RECHECK_SECONDS', '300'))
+
+# Scheduler (core/scheduling.py). 'auto' starts it only under `manage.py runserver`;
+# set SCHEDULER_MODE=true to start it in a gunicorn/uvicorn process, false to disable.
+SCHEDULER_MODE = os.environ.get('SCHEDULER_MODE', 'auto').lower()
+SCHEDULER_TICK_SECONDS = int(os.environ.get('SCHEDULER_TICK_SECONDS', '15'))
+# A schedule found overdue by more than this (server was down) is skipped, not run late.
+SCHEDULER_MISSED_GRACE_SECONDS = int(os.environ.get('SCHEDULER_MISSED_GRACE_SECONDS', '300'))
+
+# Email (SMTP). With EMAIL_HOST unset, mails are printed to the server console instead of sent.
+EMAIL_HOST = os.environ.get('EMAIL_HOST', '')
+EMAIL_PORT = int(os.environ.get('EMAIL_PORT', '587'))
+EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER', '')
+EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD', '')
+EMAIL_USE_TLS = os.environ.get('EMAIL_USE_TLS', 'true').lower() in ('1', 'true', 'yes')
+EMAIL_USE_SSL = os.environ.get('EMAIL_USE_SSL', 'false').lower() in ('1', 'true', 'yes')
+EMAIL_TIMEOUT = int(os.environ.get('EMAIL_TIMEOUT', '15'))
+DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL') or EMAIL_HOST_USER or 'noreply@localhost'
+EMAIL_BACKEND = (
+    'django.core.mail.backends.smtp.EmailBackend'
+    if EMAIL_HOST
+    else 'django.core.mail.backends.console.EmailBackend'
+)

@@ -1,0 +1,84 @@
+{% extends "core/base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+  <div class="page-head">
+    <div>
+      <h1>Dashboard</h1>
+      <p class="sub">Start, stop and keep an eye on your table loads.</p>
+    </div>
+    <div class="actions">
+      <label class="search">
+        <svg class="i" aria-hidden="true"><use href="#i-search"/></svg>
+        <input type="search" placeholder="Filter tables&hellip;  ( / )" data-filter="#live" aria-label="Filter tables" autocomplete="off" />
+      </label>
+    </div>
+  </div>
+
+  <div id="live" data-poll="{% if any_active %}4000{% endif %}" data-poll-url="{% url 'dashboard' %}">
+    {% for system in systems %}
+      <section class="card" data-filter-group>
+        <div class="card-head">
+          <div class="title"><h2>{{ system.name }}</h2><span class="pill">{{ system.tables.all|length }} table{{ system.tables.all|length|pluralize }}</span></div>
+        </div>
+        <ul class="rows">
+          {% for table in system.tables.all %}
+            {% with run=table.latest_run nxt=table.next_schedule %}
+            <li class="row" data-filter-item>
+              <div>
+                <div class="row-title">
+                  <strong>{{ table.name }}</strong>
+                  {% if run %}
+                    <span class="badge badge-{{ run.status }}">
+                      <svg class="i" aria-hidden="true"><use href="#i-{% if run.status == 'completed' %}check{% elif run.status == 'failed' %}x{% elif run.status == 'running' %}spinner{% elif run.status == 'waiting' %}clock{% else %}stop{% endif %}"/></svg>{{ run.get_status_display }}
+                    </span>
+                  {% else %}
+                    <span class="badge badge-idle">Not run yet</span>
+                  {% endif %}
+                </div>
+                {% if run %}
+                  <div class="row-meta">
+                    <span>Started {{ run.start_datetime|date:"Y-m-d H:i" }}</span>
+                    {% if run.end_datetime %}<span>Ended {{ run.end_datetime|date:"Y-m-d H:i" }}</span>{% endif %}
+                    {% if run.success_status and run.status != "running" %}
+                      <span{% if run.status == "failed" %} class="error-text"{% endif %}>{{ run.success_status }}</span>
+                    {% endif %}
+                    {% if run.mail_result %}
+                      <span{% if "failed" in run.mail_result %} class="error-text"{% endif %}>Mail: {{ run.mail_result }}</span>
+                    {% endif %}
+                  </div>
+                {% endif %}
+              </div>
+              <div class="row-actions">
+                <form method="post" action="{% url 'start_table' table.id %}" class="inline">
+                  {% csrf_token %}
+                  <button type="submit" class="btn primary sm"{% if table.is_active %} disabled{% endif %}><svg class="i fill" aria-hidden="true"><use href="#i-play"/></svg>Start</button>
+                </form>
+                <form method="post" action="{% url 'stop_table' table.id %}" class="inline">
+                  {% csrf_token %}
+                  <button type="submit" class="btn danger sm"{% if not table.is_active %} disabled{% endif %}><svg class="i fill" aria-hidden="true"><use href="#i-stop"/></svg>Stop</button>
+                </form>
+              </div>
+              <div class="sched">
+                <svg class="i" aria-hidden="true"><use href="#i-clock"/></svg>
+                Next schedule in:
+                {% if nxt %}<strong data-until="{{ nxt|date:'c' }}">{{ nxt|timeuntil }}</strong> <small>({{ nxt|date:"Y-m-d H:i" }})</small>{% else %}<em>not scheduled</em>{% endif %}
+              </div>
+            </li>
+            {% endwith %}
+          {% empty %}
+            <li class="row"><span class="muted">No tables in this system yet.</span></li>
+          {% endfor %}
+        </ul>
+      </section>
+    {% empty %}
+      <div class="card">
+        <div class="empty">
+          <svg class="i" aria-hidden="true"><use href="#i-layers"/></svg>
+          <strong>No systems yet</strong>
+          {% if is_admin %}<span>Create one under <a href="{% url 'systems' %}">Manage systems</a>.</span>{% else %}<span>Ask an admin to give your role access to a system.</span>{% endif %}
+        </div>
+      </div>
+    {% endfor %}
+    <div class="card" data-filter-none hidden><div class="empty"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg>No tables match your filter.</div></div>
+  </div>
+{% endblock %}

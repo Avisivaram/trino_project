@@ -1,0 +1,177 @@
+{% extends "core/base.html" %}
+{% block title %}Analytics{% endblock %}
+{% block content %}
+<div class="viz-root">
+  <div class="page-head"><div>
+  <h1>Analytics</h1>
+  <p class="sub">
+    {{ report.first_day|date:"d M Y" }} &ndash; {{ report.last_day|date:"d M Y" }}
+    &middot; whole days in {% now "e" %} &middot; finished runs only{% if report.in_progress %}
+    &middot; {{ report.in_progress }} still in progress{% endif %}
+  </p>
+  </div></div>
+
+  <div class="filters">
+    <nav class="seg" aria-label="Date range">
+      {% for r in ranges %}
+        <a href="?range={{ r }}{% if report.system_id %}&amp;system={{ report.system_id }}{% endif %}"{% if r == report.days %} class="on" aria-current="true"{% endif %}>Last {{ r }} days</a>
+      {% endfor %}
+    </nav>
+    {% if report.system_options|length > 1 %}
+      <form method="get">
+        <input type="hidden" name="range" value="{{ report.days }}" />
+        <label>System
+          <select name="system" onchange="this.form.submit()">
+            <option value="">All systems</option>
+            {% for s in report.system_options %}
+              <option value="{{ s.id }}"{% if s.id == report.system_id %} selected{% endif %}>{{ s.name }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <noscript><button type="submit">Apply</button></noscript>
+      </form>
+    {% endif %}
+  </div>
+
+  <div class="tiles">
+    {% for t in report.tiles %}
+      <div class="tile">
+        <div class="label">{{ t.label }}</div>
+        <div class="value">{{ t.value }}</div>
+        {% if t.delta.text %}<div class="delta {{ t.delta.tone }}">{% if t.delta.arrow %}{{ t.delta.arrow }} {% endif %}{{ t.delta.text }}</div>{% endif %}
+        {% if t.sub %}<div class="sub">{{ t.sub }}</div>{% endif %}
+      </div>
+    {% endfor %}
+  </div>
+
+  <div class="cards">
+    <section class="vcard">
+      <h2>Runs per day</h2>
+      <p class="cap">Completed and stopped runs sit above the line; failed runs hang below it.</p>
+      <div class="legend">
+        <span class="item"><span class="sw c-completed"></span>&#10003; Completed</span>
+        <span class="item"><span class="sw c-stopped"></span>&#9632; Stopped</span>
+        <span class="item"><span class="sw c-failed"></span>&#10005; Failed</span>
+      </div>
+      {% if charts.runs %}{{ charts.runs.svg }}
+        <details class="tv-box"><summary>Table view</summary>{{ charts.runs_table }}</details>
+      {% else %}<p class="empty">No finished runs in this period.</p>{% endif %}
+    </section>
+
+    <section class="vcard">
+      <h2>Time spent per day</h2>
+      <p class="cap">Total run time of the day's finished runs, split into the condition wait and actual processing.</p>
+      <div class="legend">
+        <span class="item"><span class="sw c-processing"></span>Processing</span>
+        <span class="item"><span class="sw c-waiting"></span>Waiting for condition</span>
+      </div>
+      {% if charts.time %}{{ charts.time.svg }}
+        <details class="tv-box"><summary>Table view</summary>{{ charts.time_table }}</details>
+      {% else %}<p class="empty">No finished runs in this period.</p>{% endif %}
+    </section>
+
+    <section class="vcard">
+      <h2>When runs start</h2>
+      <p class="cap">Runs by the hour of day they started ({% now "e" %}). Useful for spreading out schedules.</p>
+      {% if charts.hours %}{{ charts.hours.svg }}
+        <details class="tv-box"><summary>Table view</summary>{{ charts.hours_table }}</details>
+      {% else %}<p class="empty">No finished runs in this period.</p>{% endif %}
+    </section>
+
+    <section class="vcard">
+      <h2>Most common errors</h2>
+      <p class="cap">Failed runs grouped by the first line of their error.</p>
+      {% if charts.errors %}{{ charts.errors.html }}
+        <details class="tv-box"><summary>Table view</summary>{{ charts.errors_table }}</details>
+      {% else %}<p class="empty">No failed runs in this period. &#10003;</p>{% endif %}
+    </section>
+  </div>
+
+  <section class="vcard">
+    <h2>Tables</h2>
+    <p class="cap">Every table that ran in this period, busiest first.</p>
+    {% if report.tables %}
+      <div class="table-scroll">
+        <table class="data">
+          <thead>
+            <tr>
+              <th>Table</th><th class="num">Runs</th><th class="num">Success rate</th><th class="num">Failed</th>
+              <th class="num">Avg processing</th><th class="num">Longest run</th><th>Last run</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in report.tables %}
+              <tr>
+                <td>{{ r.system }} / {{ r.name }}</td>
+                <td class="num">{{ r.runs }}</td>
+                <td class="num">{{ r.success }}</td>
+                <td class="num">{% if r.failed %}&#10005; {{ r.failed }}{% else %}0{% endif %}</td>
+                <td class="num">{{ r.avg_processing }}</td>
+                <td class="num">{{ r.longest }}</td>
+                <td>{{ r.last_status }} &middot; {{ r.last_start|date:"d M H:i" }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="empty">No table has run in this period yet.</p>
+    {% endif %}
+    {% if report.idle_tables %}
+      <p class="idle"><strong>No runs in this period:</strong> {{ report.idle_tables|join:", " }}</p>
+    {% endif %}
+  </section>
+</div>
+
+<div id="viz-tip" role="tooltip" hidden></div>
+<script>
+  (function () {
+    var tip = document.getElementById("viz-tip");
+    var root = document.querySelector(".viz-root");
+    function fill(el) {
+      tip.textContent = "";
+      var title = document.createElement("div");
+      title.className = "tt-title";
+      title.textContent = el.getAttribute("data-title") || "";
+      tip.appendChild(title);
+      var rows = [];
+      try { rows = JSON.parse(el.getAttribute("data-rows") || "[]"); } catch (e) {}
+      rows.forEach(function (r) {
+        var row = document.createElement("div");
+        row.className = "tt-row";
+        var key = document.createElement("span");
+        key.className = "tt-key " + (r.k || "none");
+        var value = document.createElement("strong");
+        value.textContent = r.v;
+        var label = document.createElement("span");
+        label.className = "tt-label";
+        label.textContent = r.l;
+        row.appendChild(key); row.appendChild(value); row.appendChild(label);
+        tip.appendChild(row);
+      });
+    }
+    function place(x, y) {
+      tip.hidden = false;
+      var w = tip.offsetWidth, h = tip.offsetHeight;
+      var nx = x + 14, ny = y + 14;
+      if (nx + w > window.innerWidth - 8) nx = x - w - 14;
+      if (ny + h > window.innerHeight - 8) ny = y - h - 14;
+      tip.style.left = Math.max(8, nx) + "px";
+      tip.style.top = Math.max(8, ny) + "px";
+    }
+    function hide() { tip.hidden = true; }
+    root.querySelectorAll(".hit").forEach(function (el) {
+      el.addEventListener("pointerenter", function (e) { fill(el); place(e.clientX, e.clientY); });
+      el.addEventListener("pointermove", function (e) { place(e.clientX, e.clientY); });
+      el.addEventListener("pointerleave", hide);
+      el.addEventListener("focus", function () {
+        fill(el);
+        var r = el.getBoundingClientRect();
+        place(r.left + r.width / 2, r.top + Math.min(r.height, 40) / 2);
+      });
+      el.addEventListener("blur", hide);
+    });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") hide(); });
+  })();
+</script>
+{% endblock %}

@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import System, TableName
+from .models import Role, System, TableName, UserRole
 
 
 class TableNameInline(admin.TabularInline):
@@ -11,3 +11,14 @@ class TableNameInline(admin.TabularInline):
 @admin.register(System)
 class SystemAdmin(admin.ModelAdmin):
     inlines = [TableNameInline]
+
+
+@admin.register(Role)
+class RoleAdmin(admin.ModelAdmin):
+    list_display = ("name", "is_admin")
+    filter_horizontal = ("systems",)
+
+
+@admin.register(UserRole)
+class UserRoleAdmin(admin.ModelAdmin):
+    list_display = ("username", "role")

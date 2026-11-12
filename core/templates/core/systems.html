@@ -1,44 +1,89 @@
 {% extends "core/base.html" %}
-{% block title %}Systems{% endblock %}
+{% block title %}Manage systems{% endblock %}
 {% block content %}
-  <h1>Systems</h1>
+  <div class="page-head">
+    <div>
+      <h1>Manage systems</h1>
+      <p class="sub">Define systems and the tables they load.</p>
+    </div>
+    <div class="actions">
+      <a class="btn" href="{% url 'admin:index' %}"><svg class="i" aria-hidden="true"><use href="#i-external"/></svg>Admin page</a>
+    </div>
+  </div>
 
-  <div class="card">
-    <form method="post">
+  <div class="card pad">
+    <form method="post" class="inline-form">
       {% csrf_token %}
-      <label>New system name {{ form.name }}</label>{{ form.name.errors }}
-      <p><button type="submit">Add system</button></p>
+      <div class="field{% if form.name.errors %} has-error{% endif %}">
+        <label for="{{ form.name.id_for_label }}">New system</label>
+        {{ form.name }}
+        {% for e in form.name.errors %}<p class="err">{{ e }}</p>{% endfor %}
+      </div>
+      <button type="submit" class="btn primary"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Add system</button>
     </form>
   </div>
 
   {% for system in systems %}
-    <div class="card">
-      <h3>
-        {{ system.name }}
-        <form method="post" action="{% url 'delete_system' system.id %}" class="inline"
-              onsubmit="return confirm('Delete this system and its tables?')">
-          {% csrf_token %}<button class="link">Delete system</button>
-        </form>
-      </h3>
-      <ul class="tables">
+    <section class="card">
+      <div class="card-head">
+        <div class="title"><h2>{{ system.name }}</h2><span class="pill">{{ system.tables.all|length }} table{{ system.tables.all|length|pluralize }}</span></div>
+        <div class="actions">
+          <a class="btn sm" href="{% url 'add_table' system.id %}"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Add table</a>
+          <form method="post" action="{% url 'delete_system' system.id %}" class="inline"
+                data-confirm="This deletes {{ system.name }} and every table in it, with their run history." data-confirm-title="Delete system?" data-confirm-label="Delete system">
+            {% csrf_token %}
+            <button type="submit" class="btn sm danger"><svg class="i" aria-hidden="true"><use href="#i-trash"/></svg>Delete</button>
+          </form>
+        </div>
+      </div>
+      <ul class="rows">
         {% for table in system.tables.all %}
-          <li>
-            {{ table.name }}
-            <form method="post" action="{% url 'delete_table' table.id %}" class="inline">
-              {% csrf_token %}<button class="link">Remove</button>
-            </form>
+          <li class="row">
+            <div>
+              <div class="row-title">
+                <strong>{{ table.name }}</strong>
+                <span class="badge badge-type">{{ table.get_update_type_display }}</span>
+              </div>
+              <div class="flow">
+                <svg class="i" aria-hidden="true"><use href="#i-db"/></svg><code>{{ table.source_db }}.{{ table.source_table }}</code>
+                <svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg>
+                <svg class="i" aria-hidden="true"><use href="#i-db"/></svg><code>{{ table.destination_db }}.{{ table.destination_table }}</code>
+              </div>
+              <div class="chips">
+                <span class="chip">{{ table.parallel_connections }} connection{{ table.parallel_connections|pluralize }}</span>
+                {% if table.update_type == "merge" %}<span class="chip">Merge on: {{ table.merge_keys|default:"(none set)" }}</span>{% endif %}
+                {% if table.conditions and table.wait_hours is not None %}<span class="chip"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg>Wait {{ table.wait_hours|floatformat:"-2" }} h</span>{% endif %}
+                {% if table.mail_to %}<span class="chip"><svg class="i" aria-hidden="true"><use href="#i-mail"/></svg>To: {{ table.mail_to }}</span>{% endif %}
+                {% if table.mail_cc %}<span class="chip"><svg class="i" aria-hidden="true"><use href="#i-mail"/></svg>Cc: {{ table.mail_cc }}</span>{% endif %}
+                {% if table.error_mail_to %}<span class="chip"><svg class="i" aria-hidden="true"><use href="#i-alert"/></svg>On error: {{ table.error_mail_to }}</span>{% endif %}
+              </div>
+              <details class="query">
+                <summary>Query{% if table.conditions %} and conditions{% endif %}</summary>
+                <div class="code-wrap">
+                  <pre class="code" id="q-{{ table.id }}">{{ table.query }}</pre>
+                  <button type="button" class="btn sm ghost copy" data-copy="#q-{{ table.id }}">Copy</button>
+                </div>
+                {% if table.conditions %}
+                  <p class="hint" style="margin-top:.6rem">Conditions query (waits up to {{ table.wait_hours|default:0|floatformat:"-2" }} h)</p>
+                  <pre class="code">{{ table.conditions }}</pre>
+                {% endif %}
+              </details>
+            </div>
+            <div class="row-actions">
+              <a class="btn sm" href="{% url 'edit_table' table.id %}"><svg class="i" aria-hidden="true"><use href="#i-edit"/></svg>Edit</a>
+              <form method="post" action="{% url 'delete_table' table.id %}" class="inline"
+                    data-confirm="Remove {{ table.name }} and its run history?" data-confirm-title="Remove table?" data-confirm-label="Remove">
+                {% csrf_token %}
+                <button type="submit" class="btn sm danger"><svg class="i" aria-hidden="true"><use href="#i-trash"/></svg>Remove</button>
+              </form>
+            </div>
           </li>
         {% empty %}
-          <li>No tables yet.</li>
+          <li class="row"><span class="muted">No tables yet.</span><a class="btn sm" href="{% url 'add_table' system.id %}">Add the first one</a></li>
         {% endfor %}
       </ul>
-      <form method="post" action="{% url 'add_table' system.id %}">
-        {% csrf_token %}
-        <textarea name="names" rows="2" placeholder="Table names - one per line or comma-separated"></textarea>
-        <p><button type="submit">Add tables</button></p>
-      </form>
-    </div>
+    </section>
   {% empty %}
-    <p>No systems yet. Add one above.</p>
+    <div class="card"><div class="empty"><svg class="i" aria-hidden="true"><use href="#i-layers"/></svg><strong>No systems yet</strong><span>Add one above to get started.</span></div></div>
   {% endfor %}
 {% endblock %}

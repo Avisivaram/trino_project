@@ -1,13 +1,28 @@
 {% extends "core/base.html" %}
 {% block title %}Log in{% endblock %}
 {% block content %}
-  <h1>Log in</h1>
-  <form method="post">
-    {% csrf_token %}
-    {{ form.non_field_errors }}
-    <p><label>Username<br />{{ form.username }}</label>{{ form.username.errors }}</p>
-    <p><label>Password<br />{{ form.password }}</label>{{ form.password.errors }}</p>
-    <input type="hidden" name="next" value="{{ next }}" />
-    <button type="submit">Log in</button>
-  </form>
+  <div class="card auth-card">
+    <div class="auth-brand">
+      <span class="brand-mark"><svg class="i" aria-hidden="true"><use href="#i-bolt"/></svg></span>
+      trino_project
+    </div>
+    <h1>Welcome back</h1>
+    <p class="sub">Log in to start, schedule and monitor your table loads.</p>
+    <form method="post">
+      {% csrf_token %}
+      {{ form.non_field_errors }}
+      <div class="field{% if form.username.errors %} has-error{% endif %}">
+        <label for="{{ form.username.id_for_label }}">Username</label>
+        {{ form.username }}
+        {% for e in form.username.errors %}<p class="err">{{ e }}</p>{% endfor %}
+      </div>
+      <div class="field{% if form.password.errors %} has-error{% endif %}">
+        <label for="{{ form.password.id_for_label }}">Password</label>
+        {{ form.password }}
+        {% for e in form.password.errors %}<p class="err">{{ e }}</p>{% endfor %}
+      </div>
+      <input type="hidden" name="next" value="{{ next }}" />
+      <button type="submit" class="btn primary">Log in</button>
+    </form>
+  </div>
 {% endblock %}

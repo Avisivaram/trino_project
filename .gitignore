@@ -12,3 +12,5 @@ media/
 .idea/
 .vscode/
 .DS_Store
+.spark_jars/
+spark-warehouse/

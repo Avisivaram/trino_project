@@ -1,0 +1,57 @@
+{% extends "core/base.html" %}
+{% block title %}Roles{% endblock %}
+{% block content %}
+  <div class="page-head">
+    <div>
+      <h1>Roles</h1>
+      <p class="sub">A role decides which systems its users can open. The <strong>admin</strong> role always has access to everything.</p>
+    </div>
+  </div>
+
+  <form method="post" class="card">
+    {% csrf_token %}
+    <div class="form-section">
+      <h2>New role</h2>
+      <p class="sub">Name it, then tick the systems it may use.</p>
+      {{ form.non_field_errors }}
+      {% include "core/_field.html" with field=form.name %}
+      <div class="field" style="margin-top:1rem">
+        <span class="group-label">{{ form.systems.label }}</span>
+        <div class="checks">
+          {% for box in form.systems %}<label class="check">{{ box.tag }}<span>{{ box.choice_label }}</span></label>{% empty %}<p class="muted">No systems yet.</p>{% endfor %}
+        </div>
+        {% for e in form.systems.errors %}<p class="err">{{ e }}</p>{% endfor %}
+      </div>
+    </div>
+    <div class="form-actions"><button type="submit" class="btn primary"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Add role</button></div>
+  </form>
+
+  {% for role in roles %}
+    <section class="card">
+      <div class="row" style="border-top:0">
+        <div>
+          <div class="row-title">
+            <svg class="i" aria-hidden="true" style="color:var(--text-muted)"><use href="#i-shield"/></svg>
+            <strong>{{ role.name }}</strong>
+            {% if role.is_admin %}<span class="badge badge-type">Full access</span>{% endif %}
+            <span class="pill">{{ role.users.all|length }} user{{ role.users.all|length|pluralize }}</span>
+          </div>
+          <div class="chips">
+            {% if role.is_admin %}<span class="chip">All systems</span>
+            {% else %}{% for s in role.systems.all %}<span class="chip">{{ s.name }}</span>{% empty %}<span class="chip">No systems</span>{% endfor %}{% endif %}
+          </div>
+        </div>
+        {% if not role.is_admin %}
+          <div class="row-actions">
+            <a class="btn sm" href="{% url 'edit_role' role.id %}"><svg class="i" aria-hidden="true"><use href="#i-edit"/></svg>Edit</a>
+            <form method="post" action="{% url 'delete_role' role.id %}" class="inline"
+                  data-confirm="Users must be moved to another role first." data-confirm-title="Delete role {{ role.name }}?" data-confirm-label="Delete role">
+              {% csrf_token %}
+              <button type="submit" class="btn sm danger"><svg class="i" aria-hidden="true"><use href="#i-trash"/></svg>Delete</button>
+            </form>
+          </div>
+        {% endif %}
+      </div>
+    </section>
+  {% endfor %}
+{% endblock %}

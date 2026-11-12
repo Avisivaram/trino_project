@@ -1,0 +1,70 @@
+{% extends "core/base.html" %}
+{% load tz %}
+{% block title %}{% if editing %}Edit schedule{% else %}Add schedule{% endif %}{% endblock %}
+{% block content %}
+  <a class="back" href="{% url 'schedules' %}"><svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg>Back to schedules</a>
+  {% get_current_timezone as TZ %}
+  <div class="page-head">
+    <div>
+      <h1>{% if editing %}Edit schedule{% else %}Add schedule{% endif %}</h1>
+      <p class="sub">Times are in {{ TZ }}. Every selected table is started at each scheduled time; a table that is already running is skipped, and a run that was due while the server was off is skipped.</p>
+    </div>
+  </div>
+
+  <form method="post" class="card">
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="form-section">{{ form.non_field_errors }}</div>{% endif %}
+
+    <div class="form-section">
+      <h2>Tables</h2>
+      <p class="sub">Choose a system, then a table (or all of its tables) and click Add. Repeat for tables from other systems.</p>
+      {% include "core/_field.html" with field=form.name %}
+      <div class="field{% if form.tables.errors %} has-error{% endif %}" style="margin-top:1rem" data-table-picker>
+        <span class="group-label">{{ form.tables.label }}</span>
+        {{ form.picker|json_script:"picker-data" }}
+        <div class="picker-row" data-picker-controls hidden>
+          <div class="field">
+            <label for="picker-system">System</label>
+            <select id="picker-system" data-picker-system></select>
+          </div>
+          <div class="field">
+            <label for="picker-table">Table</label>
+            <select id="picker-table" data-picker-table></select>
+          </div>
+          <button type="button" class="btn" data-picker-add><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Add</button>
+        </div>
+        <div class="picker-selected" data-picker-selected aria-live="polite"></div>
+        <noscript>
+          <div class="checks">
+            {% for box in form.tables %}<label class="check">{{ box.tag }}<span>{{ box.choice_label }}</span></label>{% empty %}<p class="muted">No tables yet &mdash; add some under Manage systems.</p>{% endfor %}
+          </div>
+        </noscript>
+        {% for e in form.tables.errors %}<p class="err">{{ e }}</p>{% endfor %}
+      </div>
+    </div>
+
+    <div class="form-section">
+      <h2>When</h2>
+      <p class="sub">Run once, every day, or on chosen days of the week.</p>
+      <div class="form-grid">
+        {% include "core/_field.html" with field=form.kind %}
+        {% include "core/_field.html" with field=form.run_time %}
+        <div class="wide" data-kind="once">{% include "core/_field.html" with field=form.run_date %}</div>
+        <div class="wide field{% if form.weekdays.errors %} has-error{% endif %}" data-kind="weekly">
+          <span class="group-label">{{ form.weekdays.label }}</span>
+          <div class="checks" style="grid-template-columns:repeat(auto-fill,minmax(84px,1fr))">
+            {% for day in form.weekdays %}<label class="check">{{ day.tag }}<span>{{ day.choice_label }}</span></label>{% endfor %}
+          </div>
+          {% for e in form.weekdays.errors %}<p class="err">{{ e }}</p>{% endfor %}
+        </div>
+      </div>
+      <label class="check inline" style="margin-top:1rem">{{ form.enabled }}<span>{{ form.enabled.label }}</span></label>
+      {% for e in form.enabled.errors %}<p class="err">{{ e }}</p>{% endfor %}
+    </div>
+
+    <div class="form-actions">
+      <button type="submit" class="btn primary">{% if editing %}Save changes{% else %}Add schedule{% endif %}</button>
+      <a class="btn ghost" href="{% url 'schedules' %}">Cancel</a>
+    </div>
+  </form>
+{% endblock %}

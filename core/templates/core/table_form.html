@@ -1,0 +1,70 @@
+{% extends "core/base.html" %}
+{% block title %}{% if editing %}Edit table{% else %}Add table{% endif %}{% endblock %}
+{% block content %}
+  <a class="back" href="{% url 'systems' %}"><svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg>Back to systems</a>
+  <div class="page-head">
+    <div>
+      <h1>{% if editing %}Edit table{% else %}Add table{% endif %}</h1>
+      <p class="sub">in <strong>{{ system.name }}</strong></p>
+    </div>
+  </div>
+
+  <form method="post" class="card" data-table-form>
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="form-section">{{ form.non_field_errors }}</div>{% endif %}
+
+    <div class="form-section">
+      <h2>Table</h2>
+      <p class="sub">A name for this load and the query that selects its data.</p>
+      <div class="form-grid">
+        <div class="wide">{% include "core/_field.html" with field=form.name %}</div>
+        <div class="wide">{% include "core/_field.html" with field=form.query %}</div>
+      </div>
+    </div>
+
+    <div class="form-section">
+      <h2>Source and destination</h2>
+      <p class="sub">Where the data is read from and where it is written.</p>
+      <div class="form-grid">
+        {% include "core/_field.html" with field=form.source_db %}
+        {% include "core/_field.html" with field=form.source_table %}
+        {% include "core/_field.html" with field=form.destination_db %}
+        {% include "core/_field.html" with field=form.destination_table %}
+      </div>
+    </div>
+
+    <div class="form-section">
+      <h2>How to load</h2>
+      <p class="sub">Overwrite replaces the table, append adds rows, merge updates matching rows and inserts the rest.</p>
+      <div class="form-grid">
+        {% include "core/_field.html" with field=form.update_type %}
+        {% include "core/_field.html" with field=form.parallel_connections %}
+        <div class="wide">{% include "core/_field.html" with field=form.merge_keys %}</div>
+      </div>
+    </div>
+
+    <div class="form-section">
+      <h2>Wait for a condition <span class="muted" style="font-weight:400">(optional)</span></h2>
+      <p class="sub">A query whose first row has a <code>Condition</code> column. The run waits, re-checking every few minutes, until it is true or the wait time runs out.</p>
+      <div class="form-grid">
+        <div class="wide">{% include "core/_field.html" with field=form.conditions %}</div>
+        {% include "core/_field.html" with field=form.wait_hours %}
+      </div>
+    </div>
+
+    <div class="form-section">
+      <h2>Notifications</h2>
+      <p class="sub">Separate several addresses with commas.</p>
+      <div class="form-grid">
+        {% include "core/_field.html" with field=form.mail_to %}
+        {% include "core/_field.html" with field=form.mail_cc %}
+        <div class="wide">{% include "core/_field.html" with field=form.error_mail_to %}</div>
+      </div>
+    </div>
+
+    <div class="form-actions">
+      <button type="submit" class="btn primary">{% if editing %}Save changes{% else %}Add table{% endif %}</button>
+      <a class="btn ghost" href="{% url 'systems' %}">Cancel</a>
+    </div>
+  </form>
+{% endblock %}

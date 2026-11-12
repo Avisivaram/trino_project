@@ -1,0 +1,50 @@
+{% extends "core/base.html" %}
+{% block title %}Schedules{% endblock %}
+{% block content %}
+  <div class="page-head">
+    <div>
+      <h1>Schedules</h1>
+      <p class="sub">Start groups of tables automatically. Times are in {% now "e" %}.</p>
+    </div>
+    <div class="actions">
+      <a class="btn primary" href="{% url 'add_schedule' %}"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Add schedule</a>
+    </div>
+  </div>
+
+  {% for sch in schedules %}
+    <section class="card">
+      <div class="row" style="border-top:0">
+        <div>
+          <div class="row-title">
+            <svg class="i" aria-hidden="true" style="color:var(--text-muted)"><use href="#i-clock"/></svg>
+            <strong>{% if sch.name %}{{ sch.name }} &middot; {% endif %}{{ sch.describe }}</strong>
+            {% if sch.enabled %}<span class="badge badge-completed"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Enabled</span>
+            {% else %}<span class="badge badge-stopped"><svg class="i" aria-hidden="true"><use href="#i-pause"/></svg>Disabled</span>{% endif %}
+          </div>
+          <div class="chips">
+            {% for table in sch.tables.all %}<span class="chip">{{ table.system.name }} / {{ table.name }}</span>{% empty %}<span class="chip">no tables</span>{% endfor %}
+          </div>
+          <div class="row-meta">
+            {% if sch.enabled and sch.next_run_at %}<span>Next run {{ sch.next_run_at|date:"Y-m-d H:i" }}</span>{% endif %}
+            {% if sch.last_run_at %}<span>Last run {{ sch.last_run_at|date:"Y-m-d H:i" }}</span>{% endif %}
+            {% if sch.last_result %}<span>{{ sch.last_result }}</span>{% endif %}
+          </div>
+        </div>
+        <div class="row-actions">
+          <form method="post" action="{% url 'toggle_schedule' sch.id %}" class="inline">
+            {% csrf_token %}
+            <button type="submit" class="btn sm">{% if sch.enabled %}Disable{% else %}Enable{% endif %}</button>
+          </form>
+          <a class="btn sm" href="{% url 'edit_schedule' sch.id %}"><svg class="i" aria-hidden="true"><use href="#i-edit"/></svg>Edit</a>
+          <form method="post" action="{% url 'delete_schedule' sch.id %}" class="inline"
+                data-confirm="This schedule will stop starting its tables. The tables themselves are not affected." data-confirm-title="Delete schedule?" data-confirm-label="Delete">
+            {% csrf_token %}
+            <button type="submit" class="btn sm danger"><svg class="i" aria-hidden="true"><use href="#i-trash"/></svg>Delete</button>
+          </form>
+        </div>
+      </div>
+    </section>
+  {% empty %}
+    <div class="card"><div class="empty"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg><strong>No schedules yet</strong><span>Add one to start tables automatically.</span></div></div>
+  {% endfor %}
+{% endblock %}
