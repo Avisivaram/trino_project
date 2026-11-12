@@ -45,7 +45,7 @@
 
     <div class="form-section">
       <h2>Wait for a condition <span class="muted" style="font-weight:400">(optional)</span></h2>
-      <p class="sub">A query whose first row has a <code>Condition</code> column. The run waits, re-checking every few minutes, until it is true or the wait time runs out.</p>
+      <p class="sub">A query whose first row has a <code>Condition</code> column. The run waits, re-checking every minute, until it is true or the wait time runs out.</p>
       <div class="form-grid">
         <div class="wide">{% include "core/_field.html" with field=form.conditions %}</div>
         {% include "core/_field.html" with field=form.wait_hours %}

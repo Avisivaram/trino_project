@@ -194,7 +194,7 @@ SPARK_JDBC_JAR = os.environ.get('SPARK_JDBC_JAR', '')
 SPARK_JDBC_JAR_VERSION = os.environ.get('SPARK_JDBC_JAR_VERSION', '8.4.0')
 SPARK_JDBC_JAR_DIR = BASE_DIR / '.spark_jars'
 # How long to wait between checks of a table's conditions query (seconds).
-CONDITION_RECHECK_SECONDS = int(os.environ.get('CONDITION_RECHECK_SECONDS', '300'))
+CONDITION_RECHECK_SECONDS = int(os.environ.get('CONDITION_RECHECK_SECONDS', '60'))
 
 # Scheduler (core/scheduling.py). 'auto' starts it only under `manage.py runserver`;
 # set SCHEDULER_MODE=true to start it in a gunicorn/uvicorn process, false to disable.
