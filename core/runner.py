@@ -42,6 +42,7 @@ class RunHandle:
         self.stop_event = threading.Event()
         self.job_group = f"tablerun-{run_id}"
         self.spark = None
+        self.phase = "starting"  # starting -> spark -> merging (merge runs only)
 
     def check_stop(self):
         if self.stop_event.is_set():
@@ -94,6 +95,68 @@ def stop_runs(table):
         if handle is not None:
             handle.stop()
     return stopped
+
+
+def progress(run_id):
+    """Live progress of a running table, or None when it can't be told (no live worker here).
+
+    Spark reports task counts per stage. A load has a read stage (one JDBC stream, so its length
+    can't be predicted) followed by a write stage over `parallel_connections` partitions. With
+    Spark's adaptive execution (the default) the read stage runs as its own earlier job and the
+    write stage as a later one; with it off both are stages of one job. Either way only the write
+    stage gives a determinate "N of M partitions"; while starting, reading, preparing the write or
+    merging, `percent` is None and the page shows a busy bar instead of an invented number.
+
+    Returns {"phase", "label", "done", "total", "percent"}.
+    """
+    handle = _handles.get(run_id)
+    if handle is None:
+        return None
+
+    def busy(phase, label):
+        return {"phase": phase, "label": label, "done": None, "total": None, "percent": None}
+
+    if handle.phase == "merging":
+        return busy("merging", "Merging into the destination\u2026")
+    if handle.phase == "counting":
+        return busy("reading", "Reading and counting source rows…")
+    spark = handle.spark
+    if handle.phase != "spark" or spark is None:
+        return busy("starting", "Starting Spark\u2026")
+    try:
+        tracker = spark.sparkContext.statusTracker()
+        jobs = [tracker.getJobInfo(job_id) for job_id in sorted(tracker.getJobIdsForGroup(handle.job_group))]
+        jobs = [job for job in jobs if job is not None]
+        if not jobs:
+            return busy("starting", "Starting the Spark job\u2026")
+        stage_ids = sorted(jobs[-1].stageIds)
+        stages = [tracker.getStageInfo(stage_id) for stage_id in stage_ids]
+    except Exception:  # noqa: BLE001 - progress is a nicety; never break the page over it
+        logger.debug("Could not read Spark progress for run %s", run_id, exc_info=True)
+        return None
+
+    # Where is the write stage, and (if we can see it) the read stage?
+    if len(jobs) >= 2:
+        read, write = None, stages[-1]  # the read stage finished in an earlier job
+    elif len(stages) >= 2:
+        read, write = stages[0], stages[-1]
+    else:
+        read, write = stages[0], None  # one job, one stage: still reading
+
+    if write is not None and write.numTasks > 0 and (write.numActiveTasks + write.numCompletedTasks) > 0:
+        done, total = int(write.numCompletedTasks), int(write.numTasks)
+        return {
+            "phase": "writing",
+            "label": f"Writing: {done} of {total} partitions",
+            "done": done,
+            "total": total,
+            "percent": min(100, int(done * 100 / total)),
+        }
+    if read is not None and read.numTasks > 0 and read.numCompletedTasks < read.numTasks:
+        return busy("reading", "Reading from the source\u2026")
+    if len(jobs) == 1 and len(stages) == 1 and stages[0] is not None and stages[0].numCompletedTasks < stages[0].numTasks:
+        return busy("reading", "Reading from the source\u2026")
+    return busy("preparing", "Preparing the write\u2026")
 
 
 def reap_orphans():

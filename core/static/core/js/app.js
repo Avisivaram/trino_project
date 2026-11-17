@@ -148,14 +148,63 @@
     if (h) return h + "h " + String(m).padStart(2, "0") + "m";
     return m + "m " + String(sec).padStart(2, "0") + "s";
   }
+  function fmtElapsed(ms) {
+    var s = Math.max(0, Math.floor(ms / 1000)), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600),
+        m = Math.floor(s % 3600 / 60), sec = s % 60, pad = function (n) { return String(n).padStart(2, "0"); };
+    if (d) return d + "d " + h + "h " + pad(m) + "m";
+    if (h) return h + "h " + pad(m) + "m " + pad(sec) + "s";
+    if (m) return m + "m " + pad(sec) + "s";
+    return sec + "s";
+  }
   function tickCountdowns() {
     $$("[data-until]").forEach(function (el) {
       var t = Date.parse(el.dataset.until);
       if (!isNaN(t)) el.textContent = fmtLeft(t - Date.now());
     });
+    // elapsed timers: <span data-since="2026-11-12T22:25:00+05:30"> counts up
+    $$("[data-since]").forEach(function (el) {
+      var t = Date.parse(el.dataset.since);
+      if (!isNaN(t)) el.textContent = fmtElapsed(Date.now() - t);
+    });
   }
   tickCountdowns();
   setInterval(tickCountdowns, 1000);
+
+  /* ---- live fragments: <section data-fragment-url data-poll=ms> <div data-fragment>...</div> ----------
+     Re-fetches the fragment on a timer, keeps opened <details data-key> open, pauses while the tab is hidden
+     or while the reader is selecting text inside it, and shows a "stale" state if the server stops answering. */
+  $$("[data-fragment-url]").forEach(function (box) {
+    var ms = parseInt(box.dataset.poll, 10), body = $("[data-fragment]", box), pill = $("[data-live-pill]", box);
+    if (!ms || !body) return;
+    var timer = null;
+    var schedule = function () { clearTimeout(timer); timer = setTimeout(pull, ms); };
+    var selecting = function () {
+      var sel = window.getSelection && window.getSelection();
+      return !!(sel && !sel.isCollapsed && sel.anchorNode && body.contains(sel.anchorNode));
+    };
+    function pull() {
+      if (document.hidden || selecting()) { schedule(); return; }
+      fetch(box.dataset.fragmentUrl, { credentials: "same-origin", cache: "no-store", headers: { "X-Requested-With": "fetch" } })
+        .then(function (r) {
+          if (r.redirected) { location.href = r.url; return Promise.reject("session ended"); }
+          return r.ok ? r.text() : Promise.reject(r.status);
+        })
+        .then(function (html) {
+          var open = $$("details[data-key][open]", body).map(function (d) { return d.dataset.key; });
+          body.innerHTML = html;
+          open.forEach(function (key) {
+            var d = $("details[data-key='" + key + "']", body);
+            if (d) d.open = true;
+          });
+          tickCountdowns();
+          if (pill) pill.classList.remove("stale");
+        })
+        .catch(function () { if (pill) pill.classList.add("stale"); })
+        .then(schedule);
+    }
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) pull(); });
+    schedule();
+  });
 
   /* ---- live dashboard: #live[data-poll=ms] re-fetches itself while a run is active ----------------- */
   var pollTimer = null;

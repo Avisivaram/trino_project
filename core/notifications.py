@@ -9,7 +9,7 @@ recorded on TableRun.mail_result instead.
 import logging
 
 from django.conf import settings
-from django.core.mail import EmailMessage, get_connection
+from django.core.mail import EmailMessage
 from django.utils import timezone
 
 from .models import TableRun
@@ -50,6 +50,7 @@ def build_message(run):
         f"Started:     {_fmt(run.start_datetime)}",
         f"Ended:       {_fmt(run.end_datetime)}",
         f"Duration:    {duration}",
+        "Source rows: " + (f"{run.source_count:,}" if run.source_count is not None else "not counted"),
     ]
     if run.status == TableRun.Status.FAILED:
         lines += ["", "Error:", run.success_status]
@@ -78,16 +79,3 @@ def notify_run_finished(run_id):
         result = f"Mail failed: {type(exc).__name__}: {exc}"
     TableRun.objects.filter(pk=run_id).update(mail_result=result[:500])
     return result
-
-
-def send_test_mail(recipients):
-    """Send a small test message with the current SMTP settings (raises on failure)."""
-    connection = get_connection(fail_silently=False)
-    message = EmailMessage(
-        subject="[trino_project] SMTP test",
-        body="If you can read this, the SMTP settings work.\n",
-        from_email=settings.DEFAULT_FROM_EMAIL,
-        to=recipients,
-        connection=connection,
-    )
-    return message.send()

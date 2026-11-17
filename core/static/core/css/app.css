@@ -385,6 +385,51 @@ table.tv { border-collapse: collapse; width: 100%; font-size: 0.82rem; }
 table.tv th, table.tv td { text-align: left; padding: 0.3rem 0.5rem; border-bottom: 1px solid var(--grid); white-space: nowrap; }
 table.tv th { color: var(--text-secondary); font-weight: 600; position: sticky; top: 0; background: var(--surface); }
 .idle { font-size: 0.82rem; color: var(--text-secondary); padding: 0.75rem 1.2rem; border-top: 1px solid var(--border); }
+
+/* live "Active queries" panel */
+.monitor { margin-bottom: 1.1rem; }
+.mon-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; margin-bottom: 0.6rem; }
+.mon-head .live-pill { margin-left: auto; }
+.live-pill { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.15rem 0.65rem; border-radius: 999px; font-size: 0.78rem; font-weight: 620; white-space: nowrap; color: var(--success-text); background: var(--success-soft); }
+.live-pill .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--success); animation: pulse 1.6s ease-in-out infinite; }
+.live-pill.stale { color: var(--warning-text); background: var(--warning-soft); }
+.live-pill.stale .dot { background: var(--warning); animation: none; }
+.live-pill.stale::after { content: " \00b7 reconnecting"; }
+@keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.35; transform: scale(0.8); } }
+.mon-counts { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin-bottom: 0.5rem; }
+.mon-count { display: flex; align-items: center; gap: 0.7rem; padding: 0.55rem 1rem; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm); font-weight: 600; }
+.mon-count .n { font-size: 1.9rem; font-weight: 650; line-height: 1; letter-spacing: -0.02em; }
+.mon-count small { display: block; font-size: 0.74rem; font-weight: 400; color: var(--text-secondary); }
+.mon-count.waiting .n { color: var(--warning-text); }
+.mon-count.running .n { color: var(--accent-text); }
+.mon-updated { font-size: 0.8rem; margin-left: auto; }
+.mon-sub { display: flex; align-items: center; gap: 0.5rem; margin: 1.1rem 0 0.4rem; font-size: 0.92rem; font-weight: 620; }
+table.mon td { white-space: normal; vertical-align: top; }
+table.mon td.num { white-space: nowrap; }
+table.mon td.detail { color: var(--text-secondary); font-size: 0.84rem; min-width: 12rem; }
+table.mon div.detail { color: var(--text-muted); font-size: 0.78rem; }
+/* progress: a real bar while writing partitions, a sliding busy bar while the length can't be known */
+table.mon td.progress-cell { min-width: 11rem; }
+.prog { height: 8px; min-width: 120px; overflow: hidden; background: var(--surface-2); border: 1px solid var(--border); border-radius: 999px; }
+.prog-bar { height: 100%; background: var(--accent); border-radius: 999px; transition: width 0.4s var(--ease); }
+.prog.busy .prog-bar { width: 35%; animation: busy 1.4s ease-in-out infinite; }
+@keyframes busy { 0% { margin-left: -35%; } 100% { margin-left: 100%; } }
+.prog-label { margin-top: 0.3rem; font-size: 0.78rem; color: var(--text-secondary); }
+.pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem 1rem; margin-top: 0.9rem; padding-top: 0.8rem; border-top: 1px solid var(--border); font-size: 0.86rem; color: var(--text-secondary); }
+.pager-nav { display: inline-flex; align-items: center; gap: 0.75rem; }
+/* small live link on the Analytics page */
+.live-banner { display: flex; align-items: center; gap: 0.7rem; margin-bottom: 1.1rem; padding: 0.7rem 1rem; color: var(--text); background: var(--accent-soft); border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 0.9rem; }
+.live-banner:hover { text-decoration: none; border-color: var(--accent); }
+.live-banner .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: pulse 1.6s ease-in-out infinite; flex: none; }
+.live-banner .go { margin-left: auto; color: var(--accent-text); font-weight: 600; white-space: nowrap; }
+/* one-line preview that shrinks to the column width with an ellipsis; the full text opens below */
+table.mon details.query summary { display: flex; align-items: baseline; gap: 0.4rem; list-style: none; font-family: var(--mono); font-size: 0.8rem; cursor: pointer; }
+table.mon details.query summary::-webkit-details-marker { display: none; }
+table.mon details.query summary::before { content: "\25B8"; flex: none; color: var(--text-muted); transition: transform 0.12s; }
+table.mon details.query[open] summary::before { transform: rotate(90deg); }
+table.mon .qtext { flex: 1 1 auto; min-width: 0; max-width: 46ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+table.mon details.query[open] .qtext { max-width: none; white-space: normal; overflow: visible; }
+table.mon .code { max-height: 200px; margin-top: 0.35rem; }
 #viz-tip { position: fixed; z-index: 95; pointer-events: none; background: var(--surface); color: var(--text); border: 1px solid var(--border-strong); border-radius: 8px; padding: 0.5rem 0.7rem; font-size: 0.8rem; min-width: 150px; max-width: 320px; box-shadow: var(--shadow-md); }
 #viz-tip .tt-title { color: var(--text-secondary); margin-bottom: 0.25rem; }
 #viz-tip .tt-row { display: flex; align-items: center; gap: 0.5rem; margin: 0.15rem 0; }

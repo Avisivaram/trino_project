@@ -107,6 +107,8 @@ class TableRun(models.Model):
     success_status = models.TextField(blank=True)
     # What happened to the notification mail for this run (empty if none was due).
     mail_result = models.CharField(max_length=500, blank=True)
+    # Number of rows the table's query returned from the source. None = not counted (yet).
+    source_count = models.BigIntegerField(null=True, blank=True)
 
     class Meta:
         ordering = ["-start_datetime", "-id"]

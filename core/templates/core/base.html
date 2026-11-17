@@ -32,6 +32,7 @@
           <nav class="nav">
             <a href="{% url 'dashboard' %}"{% if page == 'dashboard' %} aria-current="page"{% endif %}><svg class="i" aria-hidden="true"><use href="#i-grid"/></svg>Dashboard</a>
             <a href="{% url 'analytics' %}"{% if page == 'analytics' %} aria-current="page"{% endif %}><svg class="i" aria-hidden="true"><use href="#i-chart"/></svg>Analytics</a>
+            <a href="{% url 'active' %}"{% if page == 'active' %} aria-current="page"{% endif %}><svg class="i" aria-hidden="true"><use href="#i-pulse"/></svg>Active queries</a>
             {% if is_admin %}
               <div class="nav-label">Manage</div>
               <a href="{% url 'systems' %}"{% if page == 'systems' or page == 'add_table' or page == 'edit_table' %} aria-current="page"{% endif %}><svg class="i" aria-hidden="true"><use href="#i-layers"/></svg>Manage systems</a>

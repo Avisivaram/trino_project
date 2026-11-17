@@ -1,0 +1,86 @@
+<div class="mon-counts">
+  <div class="mon-count waiting"><span class="n">{{ active.waiting }}</span><span>Waiting<small>started, waiting for their condition</small></span></div>
+  <div class="mon-count running"><span class="n">{{ active.running }}</span><span>Running<small>being processed now</small></span></div>
+  <span class="muted mon-updated">updated {{ active.checked_at|date:"H:i:s" }}</span>
+</div>
+
+{% if active.rows %}
+  <div class="table-scroll">
+    <table class="data mon">
+      <thead>
+        <tr>
+          <th>Table</th><th>Status</th><th>Progress</th><th class="num">Elapsed</th><th>Detail</th>{% if active.is_admin %}<th>Query</th>{% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in active.rows %}
+          <tr>
+            <td>
+              {{ r.system }} / {{ r.table }}
+              <div class="detail">started {{ r.started|date:"H:i" }}</div>
+            </td>
+            <td>
+              <span class="badge badge-{{ r.status }}">
+                <svg class="i" aria-hidden="true"><use href="#i-{% if r.is_waiting %}clock{% else %}spinner{% endif %}"/></svg>{{ r.status_label }}
+              </span>
+            </td>
+            <td class="progress-cell">
+              {% if r.is_waiting %}
+                <span class="muted">Waiting for the condition</span>
+              {% elif r.progress %}
+                <div class="prog{% if r.progress.percent is None %} busy{% endif %}" role="progressbar" aria-label="Progress of {{ r.table }}"
+                     {% if r.progress.percent is not None %}aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ r.progress.percent }}"{% else %}aria-busy="true"{% endif %}>
+                  <div class="prog-bar"{% if r.progress.percent is not None %} style="width:{{ r.progress.percent }}%"{% endif %}></div>
+                </div>
+                <div class="prog-label">{{ r.progress.label }}{% if r.progress.percent is not None %} &middot; {{ r.progress.percent }}%{% endif %}</div>
+              {% else %}
+                <span class="muted">&mdash;</span>
+              {% endif %}
+            </td>
+            <td class="num"><span data-since="{{ r.since|date:'c' }}">{{ r.since|timesince }}</span></td>
+            <td class="detail">
+              {% if r.is_waiting %}
+                {% if r.gives_up_at %}
+                  Gives up in <strong data-until="{{ r.gives_up_at|date:'c' }}">{{ r.gives_up_at|timeuntil }}</strong>
+                  &middot; re-checked every {{ active.recheck }}s
+                {% else %}
+                  Starting&hellip;
+                {% endif %}
+              {% else %}
+                {{ r.load }}{% if r.waited %} &middot; after waiting {{ r.waited }}{% endif %}
+              {% endif %}
+            </td>
+            {% if active.is_admin %}
+              <td>
+                <details class="query" data-key="run{{ r.id }}">
+                  <summary><span class="qtext"><span class="muted">{{ r.query_label }}:</span> {{ r.query|truncatechars:160 }}</span></summary>
+                  <pre class="code">{{ r.query }}</pre>
+                </details>
+              </td>
+            {% endif %}
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% elif active.total %}
+  <p class="empty">No active run matches your search. <a href="{% url 'active' %}">Clear the filters</a></p>
+{% else %}
+  <p class="empty">Nothing is running right now.</p>
+{% endif %}
+
+{% if active.pages > 1 or active.filtered != active.total %}
+  <div class="pager">
+    <span>
+      {% if active.rows %}Showing {{ active.start }}&ndash;{{ active.end }} of {{ active.filtered }}{% else %}0 results{% endif %}
+      {% if active.filtered != active.total %}matching <span class="muted">({{ active.total }} active in all)</span>{% endif %}
+    </span>
+    {% if active.pages > 1 %}
+      <span class="pager-nav">
+        {% if active.has_prev %}<a class="btn sm" href="{% url 'active' %}{% if active.prev_qs %}?{{ active.prev_qs }}{% endif %}">&larr; Previous</a>{% endif %}
+        <span>Page {{ active.page }} of {{ active.pages }}</span>
+        {% if active.has_next %}<a class="btn sm" href="{% url 'active' %}?{{ active.next_qs }}">Next &rarr;</a>{% endif %}
+      </span>
+    {% endif %}
+  </div>
+{% endif %}

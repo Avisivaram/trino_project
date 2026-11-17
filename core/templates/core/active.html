@@ -1,0 +1,33 @@
+{% extends "core/base.html" %}
+{% block title %}Active queries{% endblock %}
+{% block content %}
+  <div class="page-head">
+    <div>
+      <h1>Active queries</h1>
+      <p class="sub">Tables that were started and are waiting or running right now. Updates every few seconds.</p>
+    </div>
+  </div>
+
+  <form class="filters" method="get" action="{% url 'active' %}" role="search">
+    <label class="search">
+      <svg class="i" aria-hidden="true"><use href="#i-search"/></svg>
+      <input type="search" name="q" value="{{ active.query }}" placeholder="Search tables or systems&hellip;" aria-label="Search tables or systems" autocomplete="off" />
+    </label>
+    {% if active.status %}<input type="hidden" name="status" value="{{ active.status }}" />{% endif %}
+    <nav class="seg" aria-label="Status">
+      {% for tab in active.tabs %}
+        <a href="{% url 'active' %}{% if tab.qs %}?{{ tab.qs }}{% endif %}"{% if tab.on %} class="on" aria-current="true"{% endif %}>{{ tab.label }} <span class="muted">{{ tab.count }}</span></a>
+      {% endfor %}
+    </nav>
+    <button type="submit" class="btn">Search</button>
+    {% if active.query or active.status %}<a class="btn ghost" href="{% url 'active' %}">Clear</a>{% endif %}
+  </form>
+
+  <section class="vcard monitor" id="active-monitor" data-fragment-url="{% url 'active_fragment' %}{% if active.qs %}?{{ active.qs }}{% endif %}" data-poll="5000" aria-live="off">
+    <div class="mon-head">
+      <h2 class="sr-only">Active runs</h2>
+      <span class="live-pill" data-live-pill><span class="dot"></span>Live</span>
+    </div>
+    <div data-fragment>{% include "core/_active_monitor.html" %}</div>
+  </section>
+{% endblock %}

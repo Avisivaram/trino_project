@@ -3,6 +3,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from . import analytics as analytics_data
+from . import monitor
 from . import runner
 from .forms import RoleForm, ScheduleForm, SystemForm, TableNameForm, UserRoleForm
 from .models import Role, Schedule, System, TableName, UserRole
@@ -105,7 +106,9 @@ def analytics(request):
         system_id = int(request.GET.get("system") or 0) or None
     except ValueError:
         system_id = None
+    runner.reap_orphans()  # runs left active by a previous server process must not show as live
     report = analytics_data.build_report(request.user, days, system_id)
+    live_waiting, live_running = monitor.active_counts(request.user)
     return render(
         request,
         "core/analytics.html",
@@ -113,8 +116,39 @@ def analytics(request):
             "report": report,
             "charts": analytics_data.build_charts(report),
             "ranges": analytics_data.RANGES,
+            "live_waiting": live_waiting,
+            "live_running": live_running,
         },
     )
+
+
+# ---- Active queries (any role, limited to the role's systems) -------------
+
+
+def _active_report(request):
+    try:
+        page = int(request.GET.get("page", 1))
+    except ValueError:
+        page = 1
+    page = max(page, 1)
+    return monitor.active_report(
+        request.user, request.GET.get("status", ""), request.GET.get("q", ""), page
+    )
+
+
+@any_role_required
+def active_queries(request):
+    runner.reap_orphans()  # runs left active by a previous server process must not show as live
+    return render(request, "core/active.html", {"active": _active_report(request)})
+
+
+@any_role_required
+def active_queries_fragment(request):
+    """The live part of the page; it polls this every few seconds with the same filters."""
+    runner.reap_orphans()
+    response = render(request, "core/_active_monitor.html", {"active": _active_report(request)})
+    response["Cache-Control"] = "no-store"
+    return response
 
 
 # ---- Dashboard & run control (any role, limited to the role's systems) ----

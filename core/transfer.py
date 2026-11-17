@@ -16,7 +16,7 @@ from pathlib import Path
 import MySQLdb
 from django.conf import settings
 
-from .models import TableName
+from .models import TableName, TableRun
 
 _IDENT = re.compile(r"^[A-Za-z0-9_$]+$")
 _TRUE_STRINGS = {"1", "true", "t", "yes", "y"}
@@ -178,7 +178,11 @@ def run_transfer(table, handle):
     spark = get_spark()
     handle.spark = spark
     spark.sparkContext.setJobGroup(handle.job_group, f"TableRun {handle.run_id}", True)
+    handle.phase = "counting"
     handle.check_stop()
+
+    # Cached so the count and the write share one read of the source.
+    from pyspark import StorageLevel
 
     df = (
         spark.read.format("jdbc")
@@ -186,9 +190,19 @@ def run_transfer(table, handle):
         .option("query", clean_query(table.query))
         .load()
         .repartition(partitions)
+        .persist(StorageLevel.MEMORY_AND_DISK)
     )
-    handle.check_stop()
+    try:
+        count = df.count()
+        TableRun.objects.filter(pk=handle.run_id).update(source_count=count)
+        handle.check_stop()
+        handle.phase = "spark"  # progress is read from the Spark job from here on (see runner.progress)
+        _load(df, table, handle, dest_db, dest_table, partitions)
+    finally:
+        df.unpersist()
 
+
+def _load(df, table, handle, dest_db, dest_table, partitions):
     update_type = table.update_type
     if update_type == TableName.UpdateType.OVERWRITE:
         _write(df, dest_db, dest_table, "overwrite", partitions)
@@ -198,6 +212,7 @@ def run_transfer(table, handle):
         staging = ident(dest_table + "_staging", "staging table")
         _write(df, dest_db, staging, "overwrite", partitions)
         handle.check_stop()
+        handle.phase = "merging"
         merge_staging_into_destination(dest_db, dest_table, staging, table.merge_key_list)
     else:
         raise ValueError(f"Unknown update type: {update_type!r}")

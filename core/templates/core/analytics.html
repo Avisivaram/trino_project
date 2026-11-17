@@ -11,6 +11,14 @@
   </p>
   </div></div>
 
+  {% if live_waiting or live_running %}
+    <a class="live-banner" href="{% url 'active' %}">
+      <span class="dot"></span>
+      <span><strong>{{ live_running }}</strong> running &middot; <strong>{{ live_waiting }}</strong> waiting right now</span>
+      <span class="go">Open Active queries &rarr;</span>
+    </a>
+  {% endif %}
+
   <div class="filters">
     <nav class="seg" aria-label="Date range">
       {% for r in ranges %}
